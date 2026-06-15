@@ -1,0 +1,53 @@
+{%- doc -%}
+  Renders the unit price, including its measurement.
+
+  @param {object} price - The unit price (money or string).
+  @param {object} measurement - The unit_price_measurement object.
+  @param {boolean} [hide_accessibility_label] - Whether to hide the accessibility label (default: false).
+  @param {boolean} [inline] - Whether to render the unit price inline with the product price.
+
+  @example
+  {% render 'unit-price', price: variant.unit_price, measurement: variant.unit_price_measurement %}
+
+  @example
+  {% render 'unit-price', price: line_item.unit_price | money_with_currency, measurement: line_item.unit_price_measurement }
+{%- enddoc -%}
+{%- liquid
+  assign unit_price = price | money
+  if settings.currency_code_enabled
+    assign unit_price = price | money_with_currency
+  endif
+
+  assign unit_reference = measurement.reference_unit | upcase
+  if measurement.reference_value != 1
+    assign unit_reference = measurement.reference_value | append: ' ' | append: unit_reference
+  endif
+-%}
+<small class="unit-price{% if inline %} unit-price--inline{% endif %} caption">
+  {%- unless hide_accessibility_label -%}
+    <span class="visually-hidden">{{ 'products.product.price.unit_price' | t }}</span>
+  {%- endunless -%}
+  <span class="price-item price-item--last">
+    {{ unit_price }}
+    <span aria-hidden="true"> / </span>
+    {{ unit_reference }}
+  </span>
+</small>
+
+{% stylesheet %}
+  .unit-price--inline {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 0;
+    color: rgba(var(--color-foreground), 0.72);
+    font-size: 1.4rem;
+    letter-spacing: 0.16rem;
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .unit-price--inline .price-item {
+    margin-right: 0;
+  }
+{% endstylesheet %}

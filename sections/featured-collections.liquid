@@ -1,0 +1,492 @@
+{{ 'component-card.css' | asset_url | stylesheet_tag }}
+{{ 'section-collects.css' | asset_url | stylesheet_tag }}
+{%- if section.settings.quick_view == true -%}
+  {{ 'quick-add.css' | asset_url | stylesheet_tag }}
+  <script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+  <script src="{{ 'quick-add.js' | asset_url }}" defer="defer"></script>
+{%- endif -%}
+
+<div
+  class="{% if section.settings.wrapper_width == 'page' %}wrapper{% endif %}{% if section.settings.wrapper_width == 'full' %}wrapper--full{% endif %} section-padding palette--{{ section.settings.color_palette }}"
+  style="
+    --PT: {{ section.settings.padding_top }}px;
+    --PB: {{ section.settings.padding_bottom }}px;
+    --desktop-columns: {{ section.settings.desktop }};
+    --tablet-columns: {{ section.settings.tablet }};
+    --mobile-columns: {{ section.settings.mobile }};
+  "
+>
+  <div class="collection-tabs" data-section-id="{{ section.id }}">
+    {% if section.settings.title != blank %}
+      <h2 class="collection-title">{{ section.settings.title }}</h2>
+    {% endif %}
+
+    <div class="tabs__scroll">
+      <button
+        class="tabs__arrow tabs__arrow--prev"
+        type="button"
+        aria-label="{{ 'general.slider.previous_slide' | t }}"
+        hidden
+      >
+        <span class="svg-wrapper">{{ 'icon-caret.svg' | inline_asset_content }}</span>
+      </button>
+      <div
+        class="tabs tabs--center"
+        role="tablist"
+        aria-label="{{ section.settings.title | default: 'Featured collections' | escape }}"
+      >
+        {% for block in section.blocks %}
+          {% liquid
+            assign tab_label = block.settings.title
+            if tab_label == blank
+              if block.settings.collection != blank
+                assign tab_label = block.settings.collection.title
+              else
+                assign tab_label = 'Collection'
+              endif
+            endif
+          %}
+          <button
+            class="tab tab-index-{{ forloop.index0 }}{% if forloop.first %} is-active{% endif %}"
+            id="FeaturedCollectionsTab-{{ section.id }}-{{ forloop.index0 }}"
+            type="button"
+            role="tab"
+            aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"
+            aria-controls="FeaturedCollectionsPanel-{{ section.id }}-{{ forloop.index0 }}"
+            data-tab-target="FeaturedCollectionsPanel-{{ section.id }}-{{ forloop.index0 }}"
+            {{ block.shopify_attributes }}
+          >
+            {{ tab_label | escape }}
+          </button>
+        {% endfor %}
+      </div>
+      <button
+        class="tabs__arrow tabs__arrow--next"
+        type="button"
+        aria-label="{{ 'general.slider.next_slide' | t }}"
+        hidden
+      >
+        <span class="svg-wrapper">{{ 'icon-caret.svg' | inline_asset_content }}</span>
+      </button>
+    </div>
+
+    <div class="collection-panels">
+      {% for block in section.blocks %}
+        {% liquid
+          assign selected_collection = block.settings.collection
+          assign has_products = false
+          if selected_collection != blank
+            if selected_collection.products.size > 0
+              assign has_products = true
+            endif
+          endif
+        %}
+        <div
+          class="tab-content tab-content-{{ forloop.index0 }}{% if forloop.first %} is-active{% endif %}"
+          id="FeaturedCollectionsPanel-{{ section.id }}-{{ forloop.index0 }}"
+          role="tabpanel"
+          aria-labelledby="FeaturedCollectionsTab-{{ section.id }}-{{ forloop.index0 }}"
+          {% unless forloop.first %}
+            hidden
+          {% endunless %}
+        >
+          <featured-collections-slider class="featured-collections-slider">
+            <div class="featured-collections-slider__controls" aria-hidden="false">
+              <button
+                class="featured-collections-slider__button featured-collections-slider__button--prev"
+                type="button"
+                name="previous"
+                aria-label="{{ 'general.slider.previous_slide' | t }}"
+                aria-controls="FeaturedCollectionsSlider-{{ section.id }}-{{ forloop.index0 }}"
+              >
+                <span class="svg-wrapper">{{ 'icon-caret.svg' | inline_asset_content }}</span>
+              </button>
+              <button
+                class="featured-collections-slider__button featured-collections-slider__button--next"
+                type="button"
+                name="next"
+                aria-label="{{ 'general.slider.next_slide' | t }}"
+                aria-controls="FeaturedCollectionsSlider-{{ section.id }}-{{ forloop.index0 }}"
+              >
+                <span class="svg-wrapper">{{ 'icon-caret.svg' | inline_asset_content }}</span>
+              </button>
+            </div>
+
+            <div
+              class="featured-collections-slider__track"
+              id="FeaturedCollectionsSlider-{{ section.id }}-{{ forloop.index0 }}"
+              tabindex="0"
+            >
+              {% if has_products %}
+                {% paginate selected_collection.products by section.settings.product_limit %}
+                  {% for product in selected_collection.products limit: section.settings.product_limit %}
+                    <div class="featured-collections-slider__slide">
+                      {% render 'featured-collection-card', product: product, section_id: section.id %}
+                    </div>
+                  {% endfor %}
+                {% endpaginate %}
+              {% else %}
+                {% for placeholder_index in (1..3) %}
+                  {% liquid
+                    assign placeholder_image = 'product-apparel-' | append: placeholder_index
+                  %}
+                  <div class="featured-collections-slider__slide">
+                    {% render 'featured-collection-card',
+                      placeholder_image: placeholder_image,
+                      placeholder_index: placeholder_index,
+                      section_id: section.id
+                    %}
+                  </div>
+                {% endfor %}
+              {% endif %}
+            </div>
+          </featured-collections-slider>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+{% javascript %}
+  class FeaturedCollectionsSlider extends HTMLElement {
+    connectedCallback() {
+      this.track = this.querySelector('.featured-collections-slider__track');
+      this.prevButton = this.querySelector('[name="previous"]');
+      this.nextButton = this.querySelector('[name="next"]');
+
+      if (!this.track) return;
+
+      this.updateButtons = this.updateButtons.bind(this);
+      this.onButtonClick = this.onButtonClick.bind(this);
+      this.onResize = this.onResize.bind(this);
+
+      if (this.prevButton) this.prevButton.addEventListener('click', this.onButtonClick);
+      if (this.nextButton) this.nextButton.addEventListener('click', this.onButtonClick);
+      this.track.addEventListener('scroll', this.updateButtons, { passive: true });
+      window.addEventListener('resize', this.onResize);
+
+      this.updateButtons();
+    }
+
+    disconnectedCallback() {
+      if (this.prevButton) this.prevButton.removeEventListener('click', this.onButtonClick);
+      if (this.nextButton) this.nextButton.removeEventListener('click', this.onButtonClick);
+      if (this.track) this.track.removeEventListener('scroll', this.updateButtons);
+      window.removeEventListener('resize', this.onResize);
+    }
+
+    getSlideWidth() {
+      const firstSlide = this.track.querySelector('.featured-collections-slider__slide');
+      if (!firstSlide) return this.track.clientWidth;
+
+      const styles = window.getComputedStyle(this.track);
+      const gap = parseFloat(styles.columnGap || styles.gap || 0);
+      return firstSlide.getBoundingClientRect().width + gap;
+    }
+
+    onButtonClick(event) {
+      event.preventDefault();
+
+      const direction = event.currentTarget.name === 'next' ? 1 : -1;
+      this.track.scrollBy({
+        left: this.getSlideWidth() * direction,
+        behavior: 'smooth',
+      });
+    }
+
+    onResize() {
+      this.updateButtons();
+    }
+
+    updateButtons() {
+      if (!this.prevButton) return;
+      if (!this.nextButton) return;
+
+      const maxScrollLeft = this.track.scrollWidth - this.track.clientWidth;
+      const currentScrollLeft = Math.ceil(this.track.scrollLeft);
+
+      this.prevButton.disabled = currentScrollLeft <= 0;
+      this.nextButton.disabled = currentScrollLeft >= Math.floor(maxScrollLeft) - 1;
+    }
+  }
+
+  if (!customElements.get('featured-collections-slider')) {
+    customElements.define('featured-collections-slider', FeaturedCollectionsSlider);
+  }
+
+  const getTabScrollParts = (tabsScroll) => ({
+    tabs: tabsScroll.querySelector('.tabs'),
+    prevButton: tabsScroll.querySelector('.tabs__arrow--prev'),
+    nextButton: tabsScroll.querySelector('.tabs__arrow--next'),
+  });
+
+  const updateTabArrows = (tabsScroll) => {
+    const { tabs, prevButton, nextButton } = getTabScrollParts(tabsScroll);
+    if (!tabs || !prevButton || !nextButton) return;
+
+    const maxScrollLeft = tabs.scrollWidth - tabs.clientWidth;
+    const currentScrollLeft = Math.ceil(tabs.scrollLeft);
+    const hasOverflow = maxScrollLeft > 1;
+
+    prevButton.hidden = !hasOverflow || currentScrollLeft <= 0;
+    nextButton.hidden = !hasOverflow || currentScrollLeft >= Math.floor(maxScrollLeft) - 1;
+  };
+
+  const updateAllTabArrows = () => {
+    document.querySelectorAll('.collection-tabs .tabs__scroll').forEach(updateTabArrows);
+  };
+
+  const revealTab = (tab) => {
+    const tabs = tab.closest('.tabs');
+    if (!tabs) return;
+
+    const tabLeft = tab.offsetLeft;
+    const tabRight = tabLeft + tab.offsetWidth;
+    const visibleLeft = tabs.scrollLeft;
+    const visibleRight = visibleLeft + tabs.clientWidth;
+
+    if (tabLeft < visibleLeft) {
+      tabs.scrollTo({
+        left: tabLeft,
+        behavior: 'smooth',
+      });
+    } else if (tabRight > visibleRight) {
+      tabs.scrollTo({
+        left: tabRight - tabs.clientWidth,
+        behavior: 'smooth',
+      });
+    }
+  };
+
+  if (!window.featuredCollectionsTabsInitialized) {
+    window.featuredCollectionsTabsInitialized = true;
+
+    document.addEventListener('DOMContentLoaded', updateAllTabArrows);
+
+    window.addEventListener('resize', updateAllTabArrows);
+
+    document.addEventListener('shopify:section:load', updateAllTabArrows);
+
+    document.addEventListener(
+      'scroll',
+      (event) => {
+        const tabs = event.target.closest && event.target.closest('.collection-tabs .tabs');
+        if (!tabs) return;
+
+        const tabsScroll = tabs.closest('.tabs__scroll');
+        if (tabsScroll) updateTabArrows(tabsScroll);
+      },
+      true
+    );
+
+    document.addEventListener('click', (event) => {
+      const arrow = event.target.closest('.collection-tabs .tabs__arrow');
+      if (!arrow) return;
+
+      const tabsScroll = arrow.closest('.tabs__scroll');
+      if (!tabsScroll) return;
+
+      const { tabs } = getTabScrollParts(tabsScroll);
+      if (!tabs) return;
+
+      const direction = arrow.classList.contains('tabs__arrow--next') ? 1 : -1;
+      tabs.scrollBy({
+        left: tabs.clientWidth * 0.75 * direction,
+        behavior: 'smooth',
+      });
+    });
+
+    document.addEventListener('click', (event) => {
+      const tab = event.target.closest('.collection-tabs .tab');
+      if (!tab) return;
+
+      const tabsWrapper = tab.closest('.collection-tabs');
+      if (!tabsWrapper) return;
+
+      const targetId = tab.dataset.tabTarget;
+      const targetPanel = tabsWrapper.querySelector(`#${targetId}`);
+      if (!targetPanel) return;
+
+      tabsWrapper.querySelectorAll('.tab').forEach((button) => {
+        const isActive = button === tab;
+        button.classList.toggle('is-active', isActive);
+        button.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+
+      tabsWrapper.querySelectorAll('.tab-content').forEach((panel) => {
+        const isActive = panel === targetPanel;
+        panel.classList.toggle('is-active', isActive);
+        panel.hidden = !isActive;
+      });
+
+      const slider = targetPanel.querySelector('featured-collections-slider');
+      if (slider && typeof slider.updateButtons === 'function') {
+        slider.updateButtons();
+      }
+
+      revealTab(tab);
+    });
+
+    updateAllTabArrows();
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "t:sections.featured-collection.name",
+  "class": "section",
+  "tag": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "t:sections.featured-collection.settings.title.label",
+      "default": "Featured Collections"
+    },
+    {
+      "type": "select",
+      "id": "color_palette",
+      "label": "Color palette",
+      "options": [
+        {
+          "value": "bright",
+          "label": "Bright"
+        },
+        {
+          "value": "dark",
+          "label": "Dark"
+        },
+        {
+          "value": "light",
+          "label": "Light"
+        }
+      ],
+      "default": "light"
+    },
+    {
+      "type": "header",
+      "content": "t:sections.featured-collection.settings.header_row.content"
+    },
+    {
+      "type": "range",
+      "id": "desktop",
+      "min": 1,
+      "max": 6,
+      "step": 1,
+      "label": "t:sections.featured-collection.settings.desktop.label",
+      "default": 4
+    },
+    {
+      "type": "range",
+      "id": "tablet",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "label": "t:sections.featured-collection.settings.tablet.label",
+      "default": 3
+    },
+    {
+      "type": "range",
+      "id": "mobile",
+      "min": 1,
+      "max": 3,
+      "step": 0.1,
+      "label": "t:sections.featured-collection.settings.mobile.label",
+      "default": 3
+    },
+    {
+      "type": "range",
+      "id": "product_limit",
+      "min": 1,
+      "max": 20,
+      "step": 1,
+      "label": "t:sections.featured-collection.settings.product_limit.label",
+      "default": 4
+    },
+    {
+      "type": "header",
+      "content": "t:sections.featured-collection.settings.header_spacing.content"
+    },
+    {
+      "type": "select",
+      "id": "wrapper_width",
+      "options": [
+        {
+          "value": "page",
+          "label": "Page width"
+        },
+        {
+          "value": "full",
+          "label": "Full width"
+        }
+      ],
+      "label": "t:sections.featured-collection.settings.width.label",
+      "default": "page"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "label": "t:sections.featured-collection.settings.padding_top.label",
+      "default": 64
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "label": "t:sections.featured-collection.settings.padding_bottom.label",
+      "default": 36
+    },
+    {
+      "type": "header",
+      "content": "t:sections.featured-collection.settings.theme_settings.content"
+    },
+    {
+      "type": "checkbox",
+      "id": "quick_view",
+      "label": "t:sections.featured-collection.settings.enable_quick_view_button.label",
+      "default": true
+    }
+  ],
+  "blocks": [
+    {
+      "name": "t:sections.featured-collection.blocks.name",
+      "type": "collections",
+      "settings": [
+        {
+          "type": "collection",
+          "id": "collection",
+          "label": "t:sections.featured-collection.blocks.settings.collection"
+        },
+        {
+          "type": "text",
+          "id": "title",
+          "label": "t:sections.featured-collection.blocks.settings.title"
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:sections.featured-collection.presets.name",
+      "blocks": [
+        {
+          "type": "collections"
+        },
+        {
+          "type": "collections"
+        },
+        {
+          "type": "collections"
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

@@ -1,0 +1,422 @@
+<script src="{{ 'product-form.js' | asset_url }}" defer="defer"></script>
+
+{%- liquid
+  assign products_limit = section.settings.desktop_row | times: section.settings.number_rows
+  assign selected_collection = section.settings.collection
+  assign has_products = false
+  assign more_in_collection = false
+
+  if selected_collection != blank
+    if selected_collection.all_products_count > products_limit
+      assign more_in_collection = true
+    endif
+    if selected_collection.all_products_count > 0
+      assign has_products = true
+    endif
+  endif
+-%}
+
+<div
+  class="
+    product-grid-section
+    {% if section.settings.wrapper_width == 'page' %}wrapper{% endif %}
+    {% if section.settings.wrapper_width == 'full' %}wrapper--full{% endif %}
+    section-padding
+    palette--{{ section.settings.color_palette }}
+  "
+  style="
+    --PT: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
+    --PB: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
+    --PT-desktop: {{ section.settings.padding_top }}px;
+    --PB-desktop: {{ section.settings.padding_bottom }}px;
+    --desktop-columns: {{ section.settings.desktop_row }};
+    --mobile-columns: {{ section.settings.mobile_layout }};
+  "
+>
+  {%- if section.settings.title != blank -%}
+    <h2 class="product-grid-section__title product-grid-section__title--{{ section.settings.alignment }}">
+      {{ section.settings.title | escape }}
+    </h2>
+  {%- endif -%}
+
+  <ul class="product-grid-section__grid" role="list">
+    {%- if has_products -%}
+      {% paginate selected_collection.products by products_limit %}
+        {%- for product in selected_collection.products limit: products_limit -%}
+          <li class="product-grid-section__item">
+            {% render 'featured-collection-card', product: product, section_id: section.id %}
+          </li>
+        {%- endfor -%}
+      {% endpaginate %}
+    {%- else -%}
+      {%- for placeholder_index in (1..products_limit) -%}
+        {% liquid
+          assign placeholder_cycle = placeholder_index | modulo: 3
+          if placeholder_cycle == 0
+            assign placeholder_cycle = 3
+          endif
+          assign placeholder_image = 'product-apparel-' | append: placeholder_cycle
+        %}
+        <li class="product-grid-section__item">
+          {% render 'featured-collection-card',
+            placeholder_image: placeholder_image,
+            placeholder_index: placeholder_index,
+            section_id: section.id
+          %}
+        </li>
+      {%- endfor -%}
+    {%- endif -%}
+  </ul>
+
+  {%- if section.settings.is_view_all and selected_collection != blank and more_in_collection -%}
+    <div class="product-grid-section__footer product-grid-section__footer--{{ section.settings.alignment }}">
+      <a
+        href="{{ selected_collection.url }}"
+        class="product-grid-section__view-all"
+        aria-label="{{ 'sections.featured_collection.view_all_label' | t: collection_name: selected_collection.title | escape }}"
+      >
+        {{ 'sections.featured_collection.view_all' | t }}
+      </a>
+    </div>
+  {%- endif -%}
+</div>
+
+{% stylesheet %}
+  .product-grid-section.wrapper {
+    width: 100%;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 var(--outer, 1.5rem);
+  }
+
+  .product-grid-section.wrapper--full {
+    max-width: none;
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 var(--outer, 1.5rem);
+  }
+
+  .product-grid-section.section-padding {
+    color: var(--palette-foreground);
+    background-color: var(--palette-background);
+    box-shadow: 0 0 0 100vmax var(--palette-background);
+    clip-path: inset(0 -100vmax);
+    padding-top: var(--PT);
+    padding-bottom: var(--PB);
+    --card-gap: 1.6rem;
+    --card-background: var(--palette-card-background);
+    --cart-button-background: #c7836c;
+    --cart-button-foreground: #ffffff;
+  }
+
+  @media screen and (min-width: 750px) {
+    .product-grid-section.section-padding {
+      padding-top: var(--PT-desktop);
+      padding-bottom: var(--PB-desktop);
+    }
+  }
+
+  .product-grid-section.palette--bright {
+    --palette-foreground: #ffffff;
+    --palette-background: #d2815f;
+    --palette-active-foreground: #ffffff;
+    --palette-active-background: rgba(255, 255, 255, 0.26);
+    --palette-control-background: rgba(255, 255, 255, 0.16);
+    --palette-control-background-hover: rgba(255, 255, 255, 0.28);
+    --palette-card-background: rgba(255, 255, 255, 0.92);
+    --palette-badge-background: #ffffff;
+    --palette-badge-foreground: #222222;
+  }
+
+  .product-grid-section.palette--dark {
+    --palette-foreground: #ffffff;
+    --palette-background: #2e3438;
+    --palette-active-foreground: #ffffff;
+    --palette-active-background: rgba(255, 255, 255, 0.6);
+    --palette-control-background: rgba(255, 255, 255, 0.14);
+    --palette-control-background-hover: rgba(255, 255, 255, 0.26);
+    --palette-card-background: rgba(255, 255, 255, 0.92);
+    --palette-badge-background: #ffffff;
+    --palette-badge-foreground: #222222;
+  }
+
+  .product-grid-section.palette--light {
+    --palette-foreground: #222222;
+    --palette-background: #f7f7f7;
+    --palette-active-foreground: #222222;
+    --palette-active-background: rgba(34, 34, 34, 0.1);
+    --palette-control-background: rgba(34, 34, 34, 0.08);
+    --palette-control-background-hover: rgba(34, 34, 34, 0.14);
+    --palette-card-background: #ffffff;
+    --palette-badge-background: #ffffff;
+    --palette-badge-foreground: #222222;
+  }
+
+  .product-grid-section__title {
+    margin: 0 0 2rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+  }
+
+  .product-grid-section__title--center {
+    text-align: center;
+  }
+
+  .product-grid-section__title--left {
+    text-align: left;
+  }
+
+  .product-grid-section__title--right {
+    text-align: right;
+  }
+
+  .product-grid-section__title::after {
+    content: '';
+    display: block;
+    width: 4rem;
+    height: 0.3rem;
+    margin-top: 1.5rem;
+    background-color: currentColor;
+    opacity: 0.2;
+  }
+
+  .product-grid-section__title--center::after {
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .product-grid-section__title--left::after {
+    margin-right: auto;
+    margin-left: 0;
+  }
+
+  .product-grid-section__title--right::after {
+    margin-right: 0;
+    margin-left: auto;
+  }
+
+  .product-grid-section__grid {
+    display: grid;
+    grid-template-columns: repeat(var(--mobile-columns), minmax(0, 1fr));
+    gap: var(--card-gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .product-grid-section__item {
+    display: flex;
+    min-width: 0;
+  }
+
+  @media screen and (min-width: 750px) {
+    .product-grid-section__grid {
+      grid-template-columns: repeat(var(--desktop-columns), minmax(0, 1fr));
+    }
+  }
+
+  .product-grid-section__footer {
+    margin-top: 2.4rem;
+  }
+
+  .product-grid-section__footer--center {
+    text-align: center;
+  }
+
+  .product-grid-section__footer--left {
+    text-align: left;
+  }
+
+  .product-grid-section__footer--right {
+    text-align: right;
+  }
+
+  .product-grid-section__view-all {
+    display: inline-block;
+    color: currentColor;
+    font-size: 1.2rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-decoration: underline;
+    text-transform: uppercase;
+    text-underline-offset: 0.3rem;
+  }
+
+  .product-grid-section__view-all:hover {
+    opacity: 0.75;
+  }
+
+  @media screen and (max-width: 749px) {
+    .product-grid-section.section-padding {
+      --card-gap: 1.7rem;
+    }
+
+    .product-grid-section__title {
+      margin-bottom: 1.2rem;
+      font-size: 1.8rem;
+    }
+
+    .product-grid-section__title::after {
+      display: none;
+    }
+
+    .product-grid-section__footer {
+      margin-top: 2rem;
+    }
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:sections.product-grid.name",
+  "tag": "section",
+  "class": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "title",
+      "label": "t:sections.product-grid.settings.title.label",
+      "default": "Featured Products"
+    },
+    {
+      "type": "collection",
+      "id": "collection",
+      "label": "t:sections.product-grid.settings.collection.label"
+    },
+    {
+      "type": "header",
+      "content": "t:sections.product-grid.settings.header_layout.content"
+    },
+    {
+      "type": "range",
+      "id": "desktop_row",
+      "min": 1,
+      "max": 4,
+      "step": 1,
+      "label": "t:sections.product-grid.settings.desktop_row.label",
+      "default": 4
+    },
+    {
+      "type": "range",
+      "id": "number_rows",
+      "min": 1,
+      "max": 8,
+      "step": 1,
+      "label": "t:sections.product-grid.settings.number_rows.label",
+      "default": 2
+    },
+    {
+      "type": "select",
+      "id": "mobile_layout",
+      "options": [
+        {
+          "value": "1",
+          "label": "t:sections.product-grid.settings.mobile_layout.options__1.label"
+        },
+        {
+          "value": "2",
+          "label": "t:sections.product-grid.settings.mobile_layout.options__2.label"
+        }
+      ],
+      "default": "2",
+      "label": "t:sections.product-grid.settings.mobile_layout.label"
+    },
+    {
+      "type": "select",
+      "id": "color_palette",
+      "options": [
+        {
+          "value": "bright",
+          "label": "t:sections.product-grid.settings.color_palette.options__1.label"
+        },
+        {
+          "value": "dark",
+          "label": "t:sections.product-grid.settings.color_palette.options__2.label"
+        },
+        {
+          "value": "light",
+          "label": "t:sections.product-grid.settings.color_palette.options__3.label"
+        }
+      ],
+      "label": "t:sections.product-grid.settings.color_palette.label",
+      "default": "light"
+    },
+    {
+      "type": "checkbox",
+      "id": "is_view_all",
+      "label": "t:sections.featured-collection.settings.show_view_all.label",
+      "info": "t:sections.featured-collection.settings.show_view_all.info",
+      "default": true
+    },
+    {
+      "type": "header",
+      "content": "t:sections.product-grid.settings.header_spacing.content"
+    },
+    {
+      "type": "select",
+      "id": "wrapper_width",
+      "options": [
+        {
+          "value": "page",
+          "label": "t:sections.product-grid.settings.wrapper_width.options__1.label"
+        },
+        {
+          "value": "full",
+          "label": "t:sections.product-grid.settings.wrapper_width.options__2.label"
+        }
+      ],
+      "label": "t:sections.featured-collection.settings.width.label",
+      "default": "page"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "label": "t:sections.featured-collection.settings.padding_top.label",
+      "default": 90
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 180,
+      "step": 2,
+      "unit": "px",
+      "label": "t:sections.featured-collection.settings.padding_bottom.label",
+      "default": 36
+    },
+    {
+      "type": "header",
+      "content": "t:sections.product-grid.settings.header_theme.content"
+    },
+    {
+      "type": "select",
+      "id": "alignment",
+      "options": [
+        {
+          "value": "left",
+          "label": "t:sections.product-grid.settings.alignment.options__1.label"
+        },
+        {
+          "value": "center",
+          "label": "t:sections.product-grid.settings.alignment.options__2.label"
+        },
+        {
+          "value": "right",
+          "label": "t:sections.product-grid.settings.alignment.options__3.label"
+        }
+      ],
+      "label": "t:sections.product-grid.settings.alignment.label",
+      "default": "center"
+    }
+  ],
+  "presets": [
+    {
+      "name": "t:sections.product-grid.presets.name"
+    }
+  ]
+}
+{% endschema %}

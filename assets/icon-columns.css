@@ -1,0 +1,118 @@
+.wrapper .title {
+    text-align: center;
+    position: relative;
+    margin: 0 0 30px 0;
+    padding-bottom: 1.5rem;
+}
+
+.wrapper .title::after {
+    content: "";
+    width: 30px;
+    height: 3px;
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0 auto;
+    background: #222;
+    opacity: .2;
+}
+
+.icon__column__icon {
+    width: var(--ICON-SIZE, 20px);
+    height: var(--ICON-SIZE, 20px);
+    margin-bottom: 15px;
+    background-size: contain;
+    background-position: center;
+    background-repeat: no-repeat;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.icon__column__icon svg {
+    width: 100%;
+    height: 100%;
+    display: inline-block;
+    vertical-align: middle;
+    fill: currentColor;
+}
+
+.icon__column__icon svg path {
+    stroke: var(--ICON-STROKE-COLOR);
+}
+
+.icon-columns-wrapper .title {
+    font-style: normal;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    font-size: var(--font-4);
+    padding-bottom: var(--inner);
+    position: relative;
+    text-align: center;
+}
+
+.column-grid__item {
+    display: flex;
+}
+
+.icon--top .column-grid__item {
+    flex-direction: column;
+}
+
+.icon--left .icon__column__icon {
+    flex: 0 0 auto;
+    margin-left: 10px;
+    margin-right: 10px;
+}
+
+.icon__column__heading {
+    font-size: var(--font-4);
+    font-weight: 600;
+    font-style: normal;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    margin: 0;
+}
+
+.rte p {
+    margin: 0;
+    line-height: 1.3;
+    color: #646464;
+    margin-top: 0.25em;
+    font-size: var(--font-4);
+}
+
+.text--left {
+    text-align: left;
+}
+
+.text--left .icon__column__icon {
+    margin-left: unset;
+    margin-right: unset;
+}
+
+.text--center {
+    text-align: center;
+}
+
+/* 完全可以使用grid布局稿定 */
+.column-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(calc((100% - 6rem) / 4), 1fr));
+    gap: 2rem
+}
+
+@media screen and (max-width: 749px) {
+    .column-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.icon--top {
+    flex-direction: column;
+}
+
+.icon--left {
+    flex-direction: row;
+}

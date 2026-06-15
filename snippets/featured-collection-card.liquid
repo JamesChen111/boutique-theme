@@ -1,0 +1,390 @@
+{% doc %}
+  Renders a compact product card for the featured collections tabs.
+
+  @param {product} [product] - Product to render
+  @param {string} [placeholder_image] - Placeholder image name used when no collection is selected
+  @param {number} [placeholder_index] - Placeholder card index
+  @param {string} [section_id] - Parent section id
+
+  @example
+  {% render 'featured-collection-card', product: product, section_id: section.id %}
+{% enddoc %}
+
+{% liquid
+  assign card_title = 'Product title'
+  assign card_url = '#'
+  assign card_price = '$99.00'
+  assign card_compare_price = blank
+  assign card_save_amount = blank
+  assign is_placeholder = true
+
+  if product != blank
+    assign is_placeholder = false
+    assign card_title = product.title
+    assign card_url = product.url
+    assign card_price = product.price | money
+
+    if product.compare_at_price > product.price
+      assign card_compare_price = product.compare_at_price | money
+      assign card_save_amount = product.compare_at_price | minus: product.price | money_without_trailing_zeros
+    endif
+  else
+    if placeholder_index != blank
+      assign card_title = 'Product title ' | append: placeholder_index
+    endif
+  endif
+%}
+
+<article class="featured-collection-card{% if is_placeholder %} featured-collection-card--placeholder{% endif %}">
+  <div class="featured-collection-card__media">
+    {% if product.featured_image != blank %}
+      <a href="{{ card_url }}" aria-label="{{ card_title | escape }}">
+        {{
+          product.featured_image
+          | image_url: width: 720
+          | image_tag:
+            loading: 'lazy',
+            widths: '180, 240, 320, 480, 720',
+            sizes: '(min-width: 990px) 25vw, (min-width: 750px) 33vw, 30vw',
+            alt: product.featured_image.alt
+        }}
+      </a>
+    {% else %}
+      <div class="featured-collection-card__placeholder" aria-hidden="true">
+        {{ placeholder_image | default: 'product-apparel-1' | placeholder_svg_tag: 'placeholder-svg' }}
+      </div>
+    {% endif %}
+
+    {% if card_save_amount != blank %}
+      <span class="featured-collection-card__badge">Save {{ card_save_amount }}</span>
+    {% endif %}
+
+    <div class="featured-collection-card__cart">
+      {% if product != blank %}
+        {% liquid
+          assign product_form_id = 'featured-collection-card-form-' | append: section_id | append: '-' | append: product.id
+          assign selected_variant = product.selected_or_first_available_variant
+
+          assign qty_rules = false
+          if selected_variant.quantity_rule > 1 or selected_variant.quantity_rule.max != null or selected_variant.quantity_rule.increment > 1
+            assign qty_rules = true
+          endif
+        %}
+        {% if product.variants_count > 1 or qty_rules %}
+          <modal-opener data-modal="#QuickAdd-{{ product.id }}">
+            <button
+              id="{{ product_form_id }}-submit"
+              type="submit"
+              name="add"
+              class="quick-add__submit button--full-width button--secondary"
+              aria-haspopup="dialog"
+              aria-labelledby="{{ product_form_id }}-submit title-{{ section_id }}-{{ product.id }}"
+              data-product-url="{{ product.url }}"
+            >
+              <span class="quick-add__icon">
+                {{- 'icon-cart.svg' | inline_asset_content -}}
+              </span>
+              <span class="quick-add__text">{{ 'products.product.choose_options' | t }}</span>
+              {%- render 'loading-spinner' -%}
+            </button>
+          </modal-opener>
+          <quick-add-modal id="QuickAdd-{{ product.id }}" class="quick-add-modal">
+            <div
+              role="dialog"
+              aria-label="{{ 'products.product.choose_product_options' | t: product_name: product.title | escape }}"
+              aria-modal="true"
+              class="quick-add-modal__content global-settings-popup"
+              tabindex="-1"
+            >
+              <button
+                id="ModalClose-{{ product.id }}"
+                type="button"
+                class="quick-add-modal__toggle"
+                aria-label="{{ 'accessibility.close' | t }}"
+              >
+                {{- 'icon-close.svg' | inline_asset_content -}}
+              </button>
+              <div id="QuickAddInfo-{{ product.id }}" class="quick-add-modal__content-info"></div>
+            </div>
+          </quick-add-modal>
+        {% else %}
+          <product-form class="product-form" data-section-id="{{ section_id }}">
+            <div class="product-form__error-message-wrapper" role="alert" hidden>
+              <span class="svg-wrapper">{{ 'icon-error.svg' | inline_asset_content }}</span>
+              <span class="product-form__error-message"></span>
+            </div>
+
+            {% form 'product',
+              product,
+              id: product_form_id,
+              class: 'form',
+              novalidate: 'novalidate',
+              data-type: 'add-to-cart-form'
+            %}
+              <input
+                type="hidden"
+                name="id"
+                value="{{ selected_variant.id }}"
+                class="product-variant-id"
+                {% unless selected_variant.available %}
+                  disabled
+                {% endunless %}
+              >
+              <button
+                class="featured-collection-card__cart-button"
+                type="submit"
+                name="add"
+                aria-label="{{ 'products.product.add_to_cart' | t }} - {{ card_title | escape }}"
+                {% unless selected_variant.available %}
+                  disabled
+                {% endunless %}
+              >
+                <span class="quick-add__icon">
+                  {{- 'icon-cart.svg' | inline_asset_content -}}
+                </span>
+                <span class="quick-add__text">
+                  {%- if selected_variant.available -%}
+                    {{ 'products.product.add_to_cart' | t }}
+                  {%- else -%}
+                    {{ 'products.product.sold_out' | t }}
+                  {%- endif -%}
+                </span>
+                {% comment %}
+                  <span class="visually-hidden">{{ 'products.product.add_to_cart' | t }}</span>
+                  <span class="svg-wrapper">{{ 'icon-cart.svg' | inline_asset_content }}</span>
+                {% endcomment %}
+                {% render 'loading-spinner' %}
+              </button>
+            {% endform %}
+          </product-form>
+          {% comment %} {% else %} {% endcomment %}
+          {% comment %}
+            <button
+              class="featured-collection-card__cart-button"
+              type="button"
+              aria-label="{{ 'products.product.add_to_cart' | t }}"
+              disabled
+            >
+              <span class="visually-hidden">{{ 'products.product.add_to_cart' | t }}</span>
+              <span class="svg-wrapper">{{ 'icon-cart.svg' | inline_asset_content }}</span>
+            </button>
+          {% endcomment %}
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="featured-collection-card__info">
+    <h3 class="featured-collection-card__title">
+      <a href="{{ card_url }}">{{ card_title | escape }}</a>
+    </h3>
+    <div class="featured-collection-card__price">
+      {% if card_compare_price != blank %}
+        <span class="featured-collection-card__compare-price">{{ card_compare_price }}</span>
+      {% endif %}
+      <span>{{ card_price }}</span>
+    </div>
+  </div>
+</article>
+
+{% stylesheet %}
+  .featured-collection-card {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100%;
+    text-align: center;
+  }
+
+  .featured-collection-card__media {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    aspect-ratio: 0.9;
+    overflow: hidden;
+    background: var(--card-background, var(--palette-card-background, #ffffff));
+  }
+
+  .featured-collection-card__media a {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  .featured-collection-card__media img,
+  .featured-collection-card__placeholder svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+
+  .featured-collection-card__placeholder {
+    width: 100%;
+    height: 100%;
+  }
+
+  .featured-collection-card__badge {
+    position: absolute;
+    top: 0.8rem;
+    right: 0.8rem;
+    z-index: 1;
+    padding: 0.7rem 1.1rem;
+    background: var(--palette-badge-background, #ffffff);
+    color: var(--palette-badge-foreground, #222222);
+    font-size: 1.1rem;
+    line-height: 1.2;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  @media screen and (min-width: 750px) {
+    .featured-collection-card__cart {
+      opacity: 0;
+    }
+    .featured-collection-card__media:hover .featured-collection-card__cart {
+      opacity: 1;
+    }
+  }
+
+  .featured-collection-card__cart {
+    position: absolute;
+    left: 1.2rem;
+    right: 1.2rem;
+    bottom: 1.2rem;
+    z-index: 1;
+    transition: opacity 200ms ease;
+  }
+
+  .featured-collection-card__cart product-form,
+  .featured-collection-card__cart .form,
+  .featured-collection-card__cart form {
+    display: block;
+    margin: 0;
+    width: 100%;
+  }
+
+  .featured-collection-card__cart-button,
+  .featured-collection-card__cart .quick-add__submit {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    padding: 1.1rem 2rem;
+    border: 1px solid rgb(var(--color-foreground));
+    border-radius: 0;
+    background: #ffffff;
+    color: rgb(var(--color-foreground));
+    cursor: pointer;
+    font-size: 1.3rem;
+    line-height: 1.5;
+    transition: opacity 180ms ease, transform 180ms ease;
+  }
+
+  .featured-collection-card__cart-button:hover,
+  .featured-collection-card__cart .quick-add__submit:hover {
+    transform: translateY(-0.1rem);
+  }
+
+  .featured-collection-card__cart-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  /* .featured-collection-card__cart-button .quick-add__icon,
+  .featured-collection-card__cart .quick-add__submit .quick-add__icon {
+    display: none;
+  } */
+
+  .featured-collection-card__cart-button .loading__spinner {
+    position: absolute;
+    width: 1.8rem;
+  }
+
+  .featured-collection-card__cart-button.loading .quick-add__text {
+    opacity: 0;
+  }
+
+  .featured-collection-card__info {
+    padding: 1.7rem 0 0;
+  }
+
+  .featured-collection-card__title {
+    margin: 0;
+    font-size: 1.4rem;
+    line-height: 1.45;
+  }
+
+  .featured-collection-card__title a {
+    color: currentColor;
+    text-decoration: none;
+  }
+
+  .featured-collection-card__price {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+    justify-content: center;
+    margin-top: 0.8rem;
+    font-size: 1.3rem;
+  }
+
+  .featured-collection-card__compare-price {
+    opacity: 0.7;
+    text-decoration: line-through;
+  }
+
+  @media screen and (max-width: 749px) {
+    .featured-collection-card__badge {
+      top: 0.5rem;
+      right: 0.5rem;
+      padding: 0.5rem 0.8rem;
+      font-size: 1rem;
+    }
+
+    .featured-collection-card__cart {
+      left: auto;
+      right: 0.8rem;
+      bottom: 0.8rem;
+    }
+
+    .featured-collection-card__cart-button,
+    .featured-collection-card__cart .quick-add__submit {
+      width: 4.2rem;
+      height: 4.2rem;
+      min-width: 4.2rem;
+      min-height: 4.2rem;
+      padding: 0;
+      border: 0;
+      background: var(--cart-button-backgrounds);
+      color: var(--cart-button-foreground, #ffffff);
+      margin: 0;
+    }
+
+    .featured-collection-card__cart-button .quick-add__text,
+    .featured-collection-card__cart .quick-add__submit .quick-add__text {
+      display: none;
+    }
+
+    .featured-collection-card__info {
+      padding-top: 1.2rem;
+    }
+
+    .featured-collection-card__title {
+      font-size: 1.2rem;
+    }
+
+    .featured-collection-card__price {
+      font-size: 1.2rem;
+    }
+  }
+{% endstylesheet %}

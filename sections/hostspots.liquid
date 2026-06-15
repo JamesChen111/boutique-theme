@@ -1,0 +1,459 @@
+{{ 'section-hostspots.css' | asset_url | stylesheet_tag }}
+
+{%- style -%}
+  .section-{{ section.id }}-padding {
+    padding-top: {{ section.settings.padding_top | times: 0.75 | round: 0 }}px;
+    padding-bottom: {{ section.settings.padding_bottom | times: 0.75 | round: 0 }}px;
+  }
+
+  @media screen and (min-width: 750px) {
+    .section-{{ section.id }}-padding {
+      padding-top: {{ section.settings.padding_top }}px;
+      padding-bottom: {{ section.settings.padding_bottom }}px;
+    }
+  }
+{%- endstyle -%}
+
+{%- liquid
+  assign desktop_image = section.settings.desktop_image
+  assign mobile_image = section.settings.mobile_image
+  assign layout_reverse = false
+  if section.settings.layout == 'text_first'
+    assign layout_reverse = true
+  endif
+-%}
+
+<div
+  class="section-{{ section.id }}-padding gradient color-{{ section.settings.section_color_scheme }}"
+  data-section-id="{{ section.id }}"
+>
+  <div class="page-width">
+    <hostspots-section
+      class="hostspots{% if layout_reverse %} hostspots--reverse{% endif %}"
+      data-autoplay="true"
+    >
+      <div class="hostspots__grid grid grid--1-col grid--2-col-tablet">
+        {% comment %} Key Features Column {% endcomment %}
+        <div class="hostspots__content-column grid__item">
+          <div class="hostspots__content color-{{ section.settings.color_scheme }}">
+            {%- if section.settings.heading != blank -%}
+              <h2 class="hostspots__heading">{{ section.settings.heading }}</h2>
+            {%- endif -%}
+
+            <div class="hostspots__features">
+              {%- for block in section.blocks -%}
+                <div
+                  class="hostspots__feature"
+                  data-index="{{ forloop.index0 }}"
+                  {{ block.shopify_attributes }}
+                >
+                  <button
+                    class="hostspots__title"
+                    type="button"
+                    aria-expanded="false"
+                  >
+                    {{ block.settings.title | escape }}
+                  </button>
+
+                  <div class="hostspots__panel">
+                    {%- if block.settings.text != blank -%}
+                      <div class="hostspots__text rte">{{ block.settings.text }}</div>
+                    {%- endif -%}
+                    <div class="hostspots__timer">
+                      <div
+                        class="hostspots__timer-bar"
+                        data-duration="{{ block.settings.timer_duration }}"
+                      ></div>
+                    </div>
+                  </div>
+                </div>
+              {%- endfor -%}
+            </div>
+          </div>
+        </div>
+
+        {% comment %} Image Column {% endcomment %}
+        <div class="hostspots__media-column grid__item">
+          <div class="hostspots__media-wrapper">
+            {%- if desktop_image != blank -%}
+              {%- assign widths = '375, 550, 750, 1100, 1500' -%}
+              {%- capture sizes -%}
+                (min-width: {{ settings.page_width }}px) {{ settings.page_width | minus: 100 | divided_by: 2 }}px,
+                (min-width: 750px) calc((100vw - 130px) / 2), calc(100vw - 50px)
+              {%- endcapture -%}
+              {{
+                desktop_image
+                | image_url: width: 1500
+                | image_tag:
+                  class: 'hostspots__image hostspots__image--desktop',
+                  widths: widths,
+                  sizes: sizes,
+                  alt: section.settings.heading
+              }}
+            {%- endif -%}
+
+            {%- if mobile_image != blank -%}
+              {%- assign mobile_widths = '375, 550, 750' -%}
+              {%- capture mobile_sizes -%}
+                calc(100vw - 50px)
+              {%- endcapture -%}
+              {{
+                mobile_image
+                | image_url: width: 750
+                | image_tag:
+                  class: 'hostspots__image hostspots__image--mobile',
+                  widths: mobile_widths,
+                  sizes: mobile_sizes,
+                  alt: section.settings.heading
+              }}
+            {%- elsif desktop_image != blank -%}
+              {{
+                desktop_image
+                | image_url: width: 750
+                | image_tag:
+                  class: 'hostspots__image hostspots__image--mobile',
+                  widths: '375, 550, 750',
+                  sizes: 'calc(100vw - 50px)',
+                  alt: section.settings.heading
+              }}
+            {%- endif -%}
+
+            {%- if desktop_image == blank and mobile_image == blank -%}
+              {{ 'detailed-apparel-1' | placeholder_svg_tag: 'hostspots__image placeholder-svg' }}
+            {%- endif -%}
+
+            {%- for block in section.blocks -%}
+              <button
+                class="hostspots__hotspot"
+                type="button"
+                data-index="{{ forloop.index0 }}"
+                style="left: {{ block.settings.hotspot_left }}%; top: {{ block.settings.hotspot_top }}%;"
+                aria-label="{{ block.settings.title | escape }}"
+                {{ block.shopify_attributes }}
+              >
+                <span class="hostspots__hotspot-inner">
+                  <span class="hostspots__hotspot-dot"></span>
+                  <span class="hostspots__hotspot-close"></span>
+                </span>
+              </button>
+            {%- endfor -%}
+          </div>
+        </div>
+      </div>
+    </hostspots-section>
+  </div>
+</div>
+
+{% javascript %}
+  class HostspotsSection extends HTMLElement {
+    constructor() {
+      super();
+      this.currentIndex = 0;
+      this.features = [];
+      this.hotspots = [];
+      this.titles = [];
+      this.timerEndHandler = null;
+      this.isAutoplay = this.dataset.autoplay === 'true';
+    }
+
+    connectedCallback() {
+      this.features = Array.from(this.querySelectorAll('.hostspots__feature'));
+      this.hotspots = Array.from(this.querySelectorAll('.hostspots__hotspot'));
+      this.titles = Array.from(this.querySelectorAll('.hostspots__title'));
+
+      if (this.features.length === 0) return;
+
+      this.onTitleClick = this.onTitleClick.bind(this);
+      this.onHotspotClick = this.onHotspotClick.bind(this);
+      this.onTimerEnd = this.onTimerEnd.bind(this);
+
+      this.titles.forEach((title) => {
+        title.addEventListener('click', this.onTitleClick);
+      });
+
+      this.hotspots.forEach((hotspot) => {
+        hotspot.addEventListener('click', this.onHotspotClick);
+      });
+
+      this.activate(0);
+    }
+
+    disconnectedCallback() {
+      this.clearTimer();
+      this.titles.forEach((title) => {
+        title.removeEventListener('click', this.onTitleClick);
+      });
+      this.hotspots.forEach((hotspot) => {
+        hotspot.removeEventListener('click', this.onHotspotClick);
+      });
+    }
+
+    onTitleClick(event) {
+      const feature = event.currentTarget.closest('.hostspots__feature');
+      if (!feature) return;
+      const index = parseInt(feature.dataset.index, 10);
+      this.activate(index);
+    }
+
+    onHotspotClick(event) {
+      const index = parseInt(event.currentTarget.dataset.index, 10);
+      this.activate(index);
+    }
+
+    onTimerEnd(event) {
+      if (event && event.propertyName !== 'width') return;
+      this.clearTimer();
+      if (this.isAutoplay) {
+        const nextIndex = (this.currentIndex + 1) % this.features.length;
+        this.activate(nextIndex);
+      }
+    }
+
+    clearTimer() {
+      if (this.timerEndHandler) {
+        const activeFeature = this.features[this.currentIndex];
+        if (activeFeature) {
+          const bar = activeFeature.querySelector('.hostspots__timer-bar');
+          if (bar) {
+            bar.removeEventListener('transitionend', this.timerEndHandler);
+          }
+        }
+        this.timerEndHandler = null;
+      }
+    }
+
+    resetTimerBar(index) {
+      const feature = this.features[index];
+      const bar = feature.querySelector('.hostspots__timer-bar');
+      if (!bar) return;
+
+      // Force reset without transition
+      bar.style.transition = 'none';
+      bar.style.width = '0%';
+      // Trigger reflow
+      bar.offsetHeight;
+    }
+
+    startTimerBar(index) {
+      if (!this.isAutoplay) return;
+
+      const feature = this.features[index];
+      const bar = feature.querySelector('.hostspots__timer-bar');
+      if (!bar) return;
+
+      const duration = parseFloat(bar.dataset.duration) || 5;
+
+      this.timerEndHandler = this.onTimerEnd;
+      bar.addEventListener('transitionend', this.timerEndHandler);
+
+      // Start transition in next frame to ensure reset is applied
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (!bar.isConnected) return;
+          bar.style.transition = `width ${duration}s linear`;
+          bar.style.width = '100%';
+        });
+      });
+    }
+
+    activate(index) {
+      if (index < 0 || index >= this.features.length) return;
+      if (index === this.currentIndex && this.features[index].classList.contains('is-active')) {
+        // Restart timer if already active (manual click)
+        this.clearTimer();
+        this.resetTimerBar(index);
+        this.startTimerBar(index);
+        return;
+      }
+
+      this.clearTimer();
+
+      this.features.forEach((feature, i) => {
+        const isActive = i === index;
+        feature.classList.toggle('is-active', isActive);
+        const title = feature.querySelector('.hostspots__title');
+        if (title) {
+          title.setAttribute('aria-expanded', isActive ? 'true' : 'false');
+        }
+        if (!isActive) {
+          const bar = feature.querySelector('.hostspots__timer-bar');
+          if (bar) {
+            bar.style.transition = 'none';
+            bar.style.width = '0%';
+          }
+        }
+      });
+
+      this.hotspots.forEach((hotspot, i) => {
+        hotspot.classList.toggle('is-active', i === index);
+      });
+
+      this.currentIndex = index;
+      this.resetTimerBar(index);
+      this.startTimerBar(index);
+    }
+  }
+
+  if (!customElements.get('hostspots-section')) {
+    customElements.define('hostspots-section', HostspotsSection);
+  }
+{% endjavascript %}
+
+{% schema %}
+{
+  "name": "Hostspots",
+  "class": "section",
+  "tag": "section",
+  "disabled_on": {
+    "groups": ["header", "footer"]
+  },
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "Heading",
+      "default": "Key Features"
+    },
+    {
+      "type": "select",
+      "id": "layout",
+      "options": [
+        {
+          "value": "image_first",
+          "label": "Image first"
+        },
+        {
+          "value": "text_first",
+          "label": "Key features first"
+        }
+      ],
+      "default": "image_first",
+      "label": "Layout"
+    },
+    {
+      "type": "image_picker",
+      "id": "desktop_image",
+      "label": "Desktop image"
+    },
+    {
+      "type": "image_picker",
+      "id": "mobile_image",
+      "label": "Mobile image"
+    },
+    {
+      "type": "header",
+      "content": "Colors"
+    },
+    {
+      "type": "color_scheme",
+      "id": "section_color_scheme",
+      "label": "Section color scheme",
+      "default": "scheme-1"
+    },
+    {
+      "type": "color_scheme",
+      "id": "color_scheme",
+      "label": "Content color scheme",
+      "default": "scheme-1"
+    },
+    {
+      "type": "header",
+      "content": "Padding"
+    },
+    {
+      "type": "range",
+      "id": "padding_top",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "Top padding",
+      "default": 36
+    },
+    {
+      "type": "range",
+      "id": "padding_bottom",
+      "min": 0,
+      "max": 100,
+      "step": 4,
+      "unit": "px",
+      "label": "Bottom padding",
+      "default": 36
+    }
+  ],
+  "blocks": [
+    {
+      "type": "feature",
+      "name": "Feature",
+      "settings": [
+        {
+          "type": "text",
+          "id": "title",
+          "label": "Title",
+          "default": "Feature title"
+        },
+        {
+          "type": "richtext",
+          "id": "text",
+          "label": "Text",
+          "default": "<p>Describe this feature in detail.</p>"
+        },
+        {
+          "type": "header",
+          "content": "Hotspot position"
+        },
+        {
+          "type": "range",
+          "id": "hotspot_left",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "unit": "%",
+          "label": "Left",
+          "default": 50
+        },
+        {
+          "type": "range",
+          "id": "hotspot_top",
+          "min": 0,
+          "max": 100,
+          "step": 1,
+          "unit": "%",
+          "label": "Top",
+          "default": 50
+        },
+        {
+          "type": "header",
+          "content": "Timer"
+        },
+        {
+          "type": "range",
+          "id": "timer_duration",
+          "min": 1,
+          "max": 10,
+          "step": 1,
+          "unit": "s",
+          "label": "Duration",
+          "default": 5
+        }
+      ]
+    }
+  ],
+  "presets": [
+    {
+      "name": "Hostspots",
+      "blocks": [
+        {
+          "type": "feature"
+        },
+        {
+          "type": "feature"
+        },
+        {
+          "type": "feature"
+        }
+      ]
+    }
+  ]
+}
+{% endschema %}

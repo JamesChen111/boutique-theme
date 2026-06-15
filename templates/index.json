@@ -1,0 +1,122 @@
+{
+  "sections": {
+    "image_banner": {
+      "type": "image-banner",
+      "blocks": {
+        "intro": {
+          "type": "intro",
+          "settings": {
+            "text": "INTRODUCING",
+            "font_size": 12
+          }
+        },
+        "headline": {
+          "type": "headline",
+          "settings": {
+            "text": "PIPELINE THEME",
+            "font_size": 36
+          }
+        },
+        "rich_text": {
+          "type": "rich_text",
+          "settings": {
+            "text": "<p>Clean, fast, and focused on sales</p>"
+          }
+        },
+        "buttons": {
+          "type": "buttons",
+          "settings": {
+            "button_label_1": "VIEW PRODUCTS",
+            "button_link_1": "/collections/all",
+            "button_size_1": "long",
+            "button_style_1": "solid",
+            "button_color_1": "white",
+            "button_label_2": "CONTACT US",
+            "button_size_2": "small",
+            "button_style_2": "soft",
+            "button_color_2": "white",
+            "button_label_3": "",
+            "button_link_3": "",
+            "button_size_3": "small",
+            "button_style_3": "capitalized",
+            "button_color_3": "white"
+          }
+        }
+      },
+      "block_order": [
+        "intro",
+        "headline",
+        "rich_text",
+        "buttons"
+      ],
+      "settings": {
+        "image_overlay_opacity": 40,
+        "image_height": "large",
+        "desktop_content_position": "middle-left",
+        "show_text_box": false,
+        "desktop_content_alignment": "left",
+        "color_scheme": "scheme-3",
+        "mobile_content_alignment": "left",
+        "show_text_below": false
+      }
+    },
+    "featured_collections": {
+      "type": "featured-collections",
+      "settings": {
+      },
+      "blocks": {
+        "collection-0": {
+          "type": "collections",
+          "settings": {}
+        },
+        "collection-1": {
+          "type": "collections",
+          "settings": {}
+        }
+      },
+      "block_order": ["collection-0", "collection-1"]
+    },
+    "product_grid": {
+      "type": "product-grid"
+    },
+    "video": {
+      "type": "video",
+      "settings": {
+        "heading": "",
+        "video_url": "https://www.youtube.com/watch?v=_9VUPq3SxOc",
+        "heading_size": "h1",
+        "description": "",
+        "full_width": false,
+        "color_scheme": "scheme-1",
+        "padding_top": 36,
+        "padding_bottom": 36
+      }
+    },
+    "icon-columns": {
+      "type": "icon-columns",
+      "settings": {},
+      "blocks": {
+        "icon-column-0": {
+          "type": "icon_column",
+          "settings": {}
+        },
+        "icon-column-1": {
+          "type": "icon_column",
+          "settings": {}
+        },
+        "icon-column-2": {
+          "type": "icon_column",
+          "settings": {}
+        }
+      },
+      "block_order": ["icon-column-0", "icon-column-1", "icon-column-2"]
+    }
+  },
+  "order": [
+    "image_banner",
+    "featured_collections",
+    "product_grid",
+    "video",
+    "icon-columns"
+  ]
+}
