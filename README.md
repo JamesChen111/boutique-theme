@@ -147,7 +147,7 @@ shopify theme dev --store your-store.myshopify.com
 运行后，Shopify CLI 会输出本地预览地址和 Theme Editor 地址。
 
 ## 项目截图
-![Featured Collections](docs/featured-collections.png)
+![Featured Collections](docs/feature-collections.png)
 ![Featured Collections](docs/mobile_featured_collections.png)
 ![image banner](docs/mobile_image_banner.png)
 ![image banner](docs/image-banner.png)
